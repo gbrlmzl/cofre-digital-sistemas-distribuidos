@@ -40,42 +40,42 @@ public class Cliente {
         System.out.println("Servidor: " + host + ":" + porta);
         System.out.println();
 
-        // Leitura do nome do jogador
-        System.out.print("Digite seu nome: ");
-        String nome = scanner.nextLine().trim();
-        if (nome.isEmpty()) {
-            System.err.println("[Cliente] Nome não pode ser vazio.");
-            return;
-        }
+        // Conecta ao servidor ANTES de coletar os dados do jogador,
+        // assim a thread já é criada no servidor enquanto o usuário ainda digita.
+        System.out.println("[Cliente] Conectando ao servidor " + host + ":" + porta + "...");
 
-        // Leitura e validação do número apostado
-        int aposta = -1;
-        while (aposta < 0 || aposta > 999) {
-            System.out.print("Digite um número entre 0 e 999: ");
-            try {
-                aposta = Integer.parseInt(scanner.nextLine().trim());
-                if (aposta < 0 || aposta > 999) {
-                    System.out.println("[Cliente] Número fora do intervalo. Tente novamente.");
-                }
-            } catch (NumberFormatException e) {
-                System.out.println("[Cliente] Entrada inválida. Digite apenas números inteiros.");
-            }
-        }
-
-        // Monta o objeto de pedido
-        Pedido pedido = new Pedido(nome, aposta);
-
-        System.out.println("\n[Cliente] Conectando ao servidor " + host + ":" + porta + "...");
-
-        // Comunicação TCP com o servidor
         try (
             Socket socket = new Socket(host, porta);
             ObjectOutputStream saida  = new ObjectOutputStream(socket.getOutputStream());
             ObjectInputStream  entrada = new ObjectInputStream(socket.getInputStream())
         ) {
-            System.out.println("[Cliente] Conectado! Enviando pedido...");
+            System.out.println("[Cliente] Conectado! Agora preencha os dados da jogada.\n");
 
-            // Envia o pedido ao servidor
+            // Leitura do nome do jogador (conexão já está ativa)
+            System.out.print("Digite seu nome: ");
+            String nome = scanner.nextLine().trim();
+            if (nome.isEmpty()) {
+                System.err.println("[Cliente] Nome não pode ser vazio.");
+                return;
+            }
+
+            // Leitura e validação do número apostado
+            int aposta = -1;
+            while (aposta < 0 || aposta > 999) {
+                System.out.print("Digite um número entre 0 e 999: ");
+                try {
+                    aposta = Integer.parseInt(scanner.nextLine().trim());
+                    if (aposta < 0 || aposta > 999) {
+                        System.out.println("[Cliente] Número fora do intervalo. Tente novamente.");
+                    }
+                } catch (NumberFormatException e) {
+                    System.out.println("[Cliente] Entrada inválida. Digite apenas números inteiros.");
+                }
+            }
+
+            // Monta e envia o pedido ao servidor
+            Pedido pedido = new Pedido(nome, aposta);
+            System.out.println("\n[Cliente] Enviando pedido...");
             saida.writeObject(pedido);
             saida.flush();
 

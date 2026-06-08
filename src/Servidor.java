@@ -44,8 +44,13 @@ public class Servidor {
             while (true) {
                 // Bloqueia até um cliente se conectar
                 Socket socketCliente = serverSocket.accept();
+
+                // Número da thread com base nas threads ativas no momento da conexão
+                int numeroThread = Thread.activeCount();
                 System.out.println("[Servidor] Cliente conectado: "
-                    + socketCliente.getInetAddress().getHostAddress());
+                    + socketCliente.getInetAddress().getHostAddress()
+                    + " | Thread #" + numeroThread + " criada ("
+                    + numeroThread + " thread(s) ativa(s))");
 
                 // Cria e inicia uma nova thread para atender esse cliente
                 Thread thread = new Thread(new ThreadCliente(socketCliente, cofre));
