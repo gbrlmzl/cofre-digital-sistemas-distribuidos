@@ -2,7 +2,8 @@
 
 > **Disciplina:** Sistemas Distribuídos  
 > **Tecnologia:** Java — Sockets TCP, Multithreading, Serialização de Objetos  
-> **Ambiente:** Windows (compilação via `.bat`) | Compatível com qualquer SO com JDK
+> **Ambiente:** Windows (compilação via `.bat`) | Compatível com qualquer SO com JDK  
+> **Branch:** `modelo-conectar-antes` — versão alternativa com conexão antecipada para evidenciar multithreading
 
 ---
 
@@ -168,9 +169,12 @@ java -cp out Cliente 192.168.1.100 12345
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  1. Jogador informa nome e aposta (número de 0 a 999)    │
-│  2. Servidor gera um número aleatório secreto            │
-│  3. R$ 2,00 são adicionados ao fundo acumulado           │
+│  1. Cliente abre conexão TCP com o servidor              │
+│     └─► Thread dedicada criada IMEDIATAMENTE             │
+│  2. Jogador digita nome e aposta (número de 0 a 999)     │
+│  3. Pedido é enviado ao servidor                         │
+│  4. Servidor gera número aleatório e processa a jogada   │
+│  5. R$ 2,00 são adicionados ao fundo acumulado           │
 │                                                          │
 │  ✅ Acertou → recebe 60% do fundo | Fundo zera           │
 │  ❌ Errou   → fundo permanece acumulado para o próximo   │
@@ -179,30 +183,83 @@ java -cp out Cliente 192.168.1.100 12345
 
 > O número sorteado é gerado **no servidor**, nunca revelado antes da aposta — impedindo trapaças.
 
+> 💡 Nesta versão, o cliente estabelece a conexão **antes** de coletar os dados do jogador. Isso significa que, se dois jogadores abrirem o cliente ao mesmo tempo, o servidor já terá criado duas threads simultâneas — mesmo que nenhum deles tenha digitado nada ainda. O multithreading torna-se visível de forma direta no terminal do servidor.
+
 ---
 
 ## 💡 Exemplo de Sessão Completa
 
-**Terminal do Servidor:**
+**Terminal do Servidor** (Alice e Bob se conectam antes de digitar qualquer coisa):
 ```
-[Servidor] Cliente conectado: 127.0.0.1
+[Servidor] Cliente conectado: 127.0.0.1 | Thread #2 criada (2 thread(s) ativa(s))
+[Servidor] Cliente conectado: 127.0.0.1 | Thread #3 criada (3 thread(s) ativa(s))
 [Cofre] Alice errou. Apostou: 42 | Número era: 350 | Fundo: R$ 2,00
-
-[Servidor] Cliente conectado: 127.0.0.1
 [Cofre] Bob ACERTOU! Prêmio: R$ 2,40 | Fundo era: R$ 4,00
 ```
 
+> Perceba que as mensagens de conexão aparecem **antes** dos resultados. O servidor criou as duas threads enquanto os jogadores ainda estavam digitando seus dados.
+
 **Terminal de Alice:**
 ```
-Resultado: Código errado, Alice. O cofre tem R$ 2,00 acumulados.
+[Cliente] Conectando ao servidor localhost:12345...
+[Cliente] Conectado! Agora preencha os dados da jogada.
+
+Digite seu nome: Alice
+Digite um número entre 0 e 999: 42
+
+[Cliente] Enviando pedido...
+
+══════════════════════════════════════
+  RESULTADO:
+  Código errado, Alice. O cofre tem R$ 2,00 acumulados. (Você apostou 42, o número era 350)
+══════════════════════════════════════
 ```
 
 **Terminal de Bob:**
 ```
-Resultado: Cofre aberto, Bob! Ganhou R$ 2,40 (número sorteado era 350).
+[Cliente] Conectando ao servidor localhost:12345...
+[Cliente] Conectado! Agora preencha os dados da jogada.
+
+Digite seu nome: Bob
+Digite um número entre 0 e 999: 350
+
+[Cliente] Enviando pedido...
+
+══════════════════════════════════════
+  RESULTADO:
+  Cofre aberto, Bob! Ganhou R$ 2,40 (número sorteado era 350).
+══════════════════════════════════════
 ```
 
 ---
+
+## 🧵 Multithreading em Evidência
+
+Esta branch foi criada especificamente para **tornar o paralelismo observável** durante uma demonstração ao vivo.
+
+### Por que conectar antes de coletar os dados?
+
+No fluxo original, o cliente só abria o socket depois que o usuário terminava de digitar. Isso significava que a thread no servidor era criada e encerrada rapidamente, dificultando a observação de múltiplas threads ativas ao mesmo tempo.
+
+Com a mudança:
+
+| Etapa | Comportamento anterior | Comportamento novo |
+|---|---|---|
+| Conexão TCP | Após digitar nome e aposta | **Imediatamente ao iniciar** |
+| Thread no servidor | Criada após o input | **Criada antes do input** |
+| Threads simultâneas | Difícil de observar | **Visível enquanto usuários digitam** |
+
+### O que o servidor exibe agora
+
+Cada nova conexão exibe o número de threads ativas no momento:
+
+```
+[Servidor] Cliente conectado: 127.0.0.1 | Thread #2 criada (2 thread(s) ativa(s))
+[Servidor] Cliente conectado: 127.0.0.1 | Thread #3 criada (3 thread(s) ativa(s))
+[Servidor] Cliente conectado: 127.0.0.1 | Thread #4 criada (4 thread(s) ativa(s))
+```
+
+Abra vários terminais cliente ao mesmo tempo e observe o contador crescer no servidor — cada cliente ocupa sua thread enquanto aguarda o input do jogador.
 
 ## 🏗️ Arquitetura Resumida
 
